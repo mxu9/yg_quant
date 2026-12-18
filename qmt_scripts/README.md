@@ -2,7 +2,8 @@
 
 这里只放**拷进大 QMT「模型研究 / 模型交易」**的脚本，不跑仓库里的 Python。
 
-研究仓用 `python -m StrategyEngine --mode live` 写出对接 JSON；客户端脚本读这份文件，在 9:15 集合竞价报单。
+研究仓用 `uv run --locked python -m StrategyEngine --mode live` 写出对接 JSON；
+客户端脚本读这份文件，在 9:15 集合竞价报单。
 
 | 文件 | 作用 |
 | --- | --- |
@@ -13,7 +14,8 @@
 1. 仓库里生成委托（资金是分配给该策略的额度，allocator 与回测相同）：
 
 ```powershell
-python -m StrategyEngine --mode live --strategy small_cap --cash 500000 --account 你的资金账号
+uv run --locked python -m StrategyEngine --mode live `
+    --strategy small_cap --cash 500000 --account 你的资金账号
 ```
 
 默认写到 `data/strategy_runs/live/qmt_orders.json`。可用 `--qmt-json` 改路径。

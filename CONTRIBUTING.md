@@ -1,18 +1,28 @@
 # 贡献
 
-先跑测试：
+先同步环境，再跑测试：
 
 ```powershell
-python -m pytest tests
+uv sync --locked
+uv run --locked python -m pytest tests
 ```
 
-Akshare / Ricequant 真实网络探测默认跳过。需要时：
+Akshare / Tushare 真实网络探测默认跳过。需要时：
 
 ```powershell
-$env:AKSHARE_LIVE=1; python -m pytest tests/test_akshare_live.py -q
-$env:RQDATA_LIVE=1; python -m pytest tests/test_ricequant_live.py -q
-$env:TUSHARE_LIVE=1; python -m pytest tests/test_tushare_live.py -q
+$env:AKSHARE_LIVE=1; uv run --locked python -m pytest tests/test_akshare_live.py -q
+$env:TUSHARE_LIVE=1; uv run --locked python -m pytest tests/test_tushare_limit_fill_live.py -q
 ```
+
+依赖统一由 uv 管理：
+
+```powershell
+uv add 包名
+uv add --dev 包名
+```
+
+依赖变更需同时包含 `pyproject.toml` 和 `uv.lock`。
+有意升级依赖时执行 `uv lock --upgrade`，再运行 `uv sync --locked` 和测试。
 
 扩展示例（都会被自动扫到，不必改入口）：
 

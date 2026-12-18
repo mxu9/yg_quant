@@ -9,8 +9,8 @@
 仅供研究使用，不构成投资建议。
 
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](requirements.txt)
-[![pip](https://img.shields.io/badge/package%20manager-pip-blue)](requirements.txt)
+[![python](https://img.shields.io/badge/python-3.10--3.12-blue)](pyproject.toml)
+[![uv](https://img.shields.io/badge/package%20manager-uv-blue)](pyproject.toml)
 [![status](https://img.shields.io/badge/status-research%20only-orange)](#)
 [![primary](https://img.shields.io/badge/primary-A--share%20long--only-informational)](#)
 
@@ -18,7 +18,9 @@
 
 </div>
 
-实盘把同一套 `score` 写成 QMT 可读的 JSON。内置小市值策略作参考：周五收盘给名单，下个交易日开盘成交；因子 TopK 仅作为策略实现的演示。入口一律 `python -m`，各命令加 `--help` 可看当前参数。
+实盘把同一套 `score` 写成 QMT 可读的 JSON。内置小市值策略作参考：
+周五收盘给名单，下个交易日开盘成交；因子 TopK 仅作为策略实现的演示。
+入口统一使用 `uv run --locked python -m`，各命令加 `--help` 可看当前参数。
 
 ## 效果展示
 
@@ -59,10 +61,16 @@
 
 ## 安装
 
+先安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)。
+默认开发环境为 Python 3.12；uv 会在需要时下载解释器，并创建项目虚拟环境 `.venv`。
+
 ```powershell
-python -m pip install -r requirements.txt
+uv sync --locked
 Copy-Item .env.example .env
 ```
+
+`uv sync --locked` 默认包含测试所需的开发依赖，无需手动激活虚拟环境。
+依赖声明在 `pyproject.toml`，具体版本由 `uv.lock` 锁定。
 
 拉行情需要 `TUSHARE_TOKEN`，写进 `.env` 即可。前端：`cd frontend && npm install`。
 
@@ -71,7 +79,7 @@ Copy-Item .env.example .env
 ## 更新行情
 
 ```powershell
-python -m DailyUpdates.data_fetcher.main_scheduler
+uv run --locked python -m DailyUpdates.data_fetcher.main_scheduler
 ```
 
 空库从 `20050101` 重建，之后按最后交易日增量。增删数据集改 [`main_scheduler.py`](DailyUpdates/data_fetcher/main_scheduler.py) 里的 `dataset_config`。默认 Tushare；也可把 `data_source` 改成 `Akshare`。
@@ -82,7 +90,7 @@ SQLite 的 `market_data` 是唯一底账；调度器写库成功后，会原子�
 可用以下命令从底账全量重建：
 
 ```powershell
-python -m DailyUpdates.storage.market_projection --rebuild
+uv run --locked python -m DailyUpdates.storage.market_projection --rebuild
 ```
 
 | 参数 | 含义 |
@@ -96,12 +104,14 @@ python -m DailyUpdates.storage.market_projection --rebuild
 ## 更新因子
 
 ```powershell
-python -m DailyUpdates.factor_updates.factor_updater
-python -m DailyUpdates.factor_updates.factor_updater --only "style_*"
-python -m DailyUpdates.factor_updates.factor_updater --only "emotion_*,risk_*,technical_*,momentum_*"
-python -m DailyUpdates.factor_updates.factor_updater --only "quality_*,basics_*,growth_*,pershare_*"
-python -m DailyUpdates.factor_updates.factor_updater --only lgbm_combo_8
-python -m DailyUpdates.factor_updates.factor_updater --rebuild
+uv run --locked python -m DailyUpdates.factor_updates.factor_updater
+uv run --locked python -m DailyUpdates.factor_updates.factor_updater --only "style_*"
+uv run --locked python -m DailyUpdates.factor_updates.factor_updater `
+    --only "emotion_*,risk_*,technical_*,momentum_*"
+uv run --locked python -m DailyUpdates.factor_updates.factor_updater `
+    --only "quality_*,basics_*,growth_*,pershare_*"
+uv run --locked python -m DailyUpdates.factor_updates.factor_updater --only lgbm_combo_8
+uv run --locked python -m DailyUpdates.factor_updates.factor_updater --rebuild
 ```
 
 改过实现或复权口径后必须 `--rebuild`，再重跑全库评估。因子放在 `DailyUpdates/factor_updates/factors/`，继承 `BaseFactor`。合成因子声明 `factor_dependencies`，更新器先算子因子；`--only` 会自动带上依赖。`lgbm_combo_8` 用与 `lgbm` 策略相同的 LambdaRank（lookback=252、horizon=20、blend=0.45、smooth=0.40），每 20 个交易日重拟合，中间日向前填充，写入后可当普通因子看 IC。
@@ -115,7 +125,7 @@ python -m DailyUpdates.factor_updates.factor_updater --rebuild
 ## 网页
 
 ```powershell
-python -m App
+uv run --locked python -m App
 ```
 
 ```powershell
@@ -123,20 +133,21 @@ cd frontend
 npm run dev
 ```
 
-打开 `http://127.0.0.1:5173`。评估和回测的日志看跑 `python -m App` 的终端。
+打开 `http://127.0.0.1:5173`。评估和回测的日志看跑
+`uv run --locked python -m App` 的终端。
 
 ## 因子评估
 
 远期收益：`fwd_ret_Nd[T] = open[T+1+N] / open[T+1] - 1`。默认 IC / RankIC 是 N=5；`ic_20` / `rank_ic_20` 用 N=20 的累计远期收益，给 20 日调仓筛因子。`ic_decay_20d` 只是把 5 日标签往后挪 20 日，不是 20 日持有期 IC。
 
 ```powershell
-python -m FactorEvaluates.run_batch --start 2010-01-01
+uv run --locked python -m FactorEvaluates.run_batch --start 2010-01-01
 ```
 
 默认**不**组装 `X_T`，也**不**跑 `exposure` / `pure_ic` / `attribution`。需要时显式加：
 
 ```powershell
-python -m FactorEvaluates.run_batch --start 2010-01-01 --xt
+uv run --locked python -m FactorEvaluates.run_batch --start 2010-01-01 --xt
 ```
 
 | 参数 | 默认 | 含义 |
@@ -163,14 +174,19 @@ python -m FactorEvaluates.run_batch --start 2010-01-01 --xt
 信号在收盘 T 可得，目标仓位 T+1 开盘成交。策略只实现 `score(ctx) -> TargetHoldings`。
 
 ```powershell
-python -m StrategyEngine --mode backtest --start 2010-01-01 --factor alpha001 --n 50
-python -m StrategyEngine --mode backtest --strategy equal --factor chip_low_deposit,alpha074 --n 50 --rebalance 20
-python -m StrategyEngine --mode backtest --strategy icir --factor alpha001,alpha002,-turnover --n 50 --rebalance 20
-python -m StrategyEngine --mode backtest --strategy lgbm --factor chip_low_deposit,alpha074 --n 50 --rebalance 20
-python -m StrategyEngine --mode backtest --strategy small_cap --start 2023-01-01
-python -m StrategyEngine --mode backtest --strategy small_cap --allocator min_vol
-python -m StrategyEngine --mode live --strategy small_cap --cash 500000 --account 资金账号
-python -m StrategyEngine --mode attribute --run small_cap_20260902_120000
+uv run --locked python -m StrategyEngine --mode backtest `
+    --start 2010-01-01 --factor alpha001 --n 50
+uv run --locked python -m StrategyEngine --mode backtest --strategy equal `
+    --factor chip_low_deposit,alpha074 --n 50 --rebalance 20
+uv run --locked python -m StrategyEngine --mode backtest --strategy icir `
+    --factor alpha001,alpha002,-turnover --n 50 --rebalance 20
+uv run --locked python -m StrategyEngine --mode backtest --strategy lgbm `
+    --factor chip_low_deposit,alpha074 --n 50 --rebalance 20
+uv run --locked python -m StrategyEngine --mode backtest --strategy small_cap --start 2023-01-01
+uv run --locked python -m StrategyEngine --mode backtest --strategy small_cap --allocator min_vol
+uv run --locked python -m StrategyEngine --mode live `
+    --strategy small_cap --cash 500000 --account 资金账号
+uv run --locked python -m StrategyEngine --mode attribute --run small_cap_20260902_120000
 ```
 
 `--mode` 必填。`equal`：各因子截面 z 等权平均后 Top N，作合成基准。`icir`：滚动 RankIC 的 ICIR 加权合成后再 Top N（负 ICIR 置 0）。`lgbm`：已实现持有期上用 LambdaRank 学截面排序，预测分与等权 z 混合后再 Top N。前缀 `-` 表示取负。策略自己的参数写在 `cli_fields` 里，CLI 启动时按 `--key` 自动登记（下划线变连字符，如 `anti_tail` → `--anti-tail`），默认值由该策略的 `from_cli` 处理。`python -m StrategyEngine --help` 列出当前已发现项。实盘写出 `data/strategy_runs/live/qmt_orders.json`，客户端脚本见 [`qmt_scripts/`](qmt_scripts/README.md)。归因读已有回测快照，不重跑策略。也可 `python -m StrategyEngine.attribution --run <快照id>`。
@@ -235,8 +251,8 @@ python -m StrategyEngine --mode attribute --run small_cap_20260902_120000
 ## StyleCrowding
 
 ```powershell
-python -m StyleCrowding run --start 2018-01-01
-python -m StyleCrowding incremental
+uv run --locked python -m StyleCrowding run --start 2018-01-01
+uv run --locked python -m StyleCrowding incremental
 ```
 
 | 子命令 | 参数 | 含义 |
@@ -253,7 +269,7 @@ python -m StyleCrowding incremental
 ## 测试
 
 ```powershell
-python -m pytest tests
+uv run --locked python -m pytest tests
 ```
 
 Akshare 真实接口默认跳过，设 `AKSHARE_LIVE=1` 才跑。

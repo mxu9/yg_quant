@@ -27,9 +27,9 @@ published/
 日更完成后可自行执行（不绑调度器）：
 
 ```powershell
-python -m StyleCrowding run --start 2018-01-01
-python -m StyleCrowding incremental
-python -m StyleCrowding run --skip pairwise   # 调试时跳过成对相关
+uv run --locked python -m StyleCrowding run --start 2018-01-01
+uv run --locked python -m StyleCrowding incremental
+uv run --locked python -m StyleCrowding run --skip pairwise   # 调试时跳过成对相关
 ```
 
 ## 实现说明
