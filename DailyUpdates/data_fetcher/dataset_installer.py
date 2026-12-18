@@ -253,10 +253,17 @@ class DatasetInstaller:
             f"空日 {empty_days}/{len(dates)}"
         )
         if empty_days:
-            logger.error(
-                f"{dataset_name} 按日回填有 {empty_days}/{len(dates)} 个交易日为空，视为失败"
-            )
-            return False
+            if dataset_config.get("optional"):
+                logger.warning(
+                    f"可选数据集 {dataset_name} 有 {empty_days}/{len(dates)} 个交易日为空，"
+                    "保留缺失值，不阻断调度"
+                )
+            else:
+                logger.error(
+                    f"{dataset_name} 按日回填有 {empty_days}/{len(dates)} 个交易日为空，"
+                    "视为失败"
+                )
+                return False
         return True
 
     def _trade_dates_missing_fields(
