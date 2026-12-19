@@ -5,6 +5,7 @@ Tushare数据源类，专门处理Tushare API调用
 """
 
 import tushare as ts
+import requests
 import pandas as pd
 from typing import Any, Callable, Dict, List, Optional, Sequence
 import os
@@ -12,6 +13,7 @@ import time
 from tqdm import tqdm
 from DailyUpdates.data_fetcher.data_source_base import DataSourceBase, FetchSlice
 from DailyUpdates.storage.etf_schema import (
+    ETF_ADJ_FIELDS,
     ETF_EXTRA_TS_CODES,
     ETF_TUSHARE_BASIC_FIELDS,
     ETF_TUSHARE_DAILY_FIELDS,
@@ -115,6 +117,34 @@ class TushareDataSource(DataSourceBase):
         # 不在初始化时设置token，在fetch_data时从config获取
         self.pro: Any = None
     
+    @staticmethod
+    def fund_adj_page(session, token, params, offset):
+        """使用 HTTPS 和持久连接，区分 HTTP 失败、权限错误与正常空页。"""
+        endpoint = "https://api.waditu.com/dataapi"
+        body = {
+            "api_name": "fund_adj",
+            "token": token,
+            "fields": ",".join(ETF_ADJ_FIELDS),
+            "params": dict(params, offset=offset, limit=1000, ts_type_name=endpoint),
+        }
+        response = session.post(
+            endpoint + "/fund_adj", json=body, timeout=(8, 40), allow_redirects=False
+        )
+        if response.status_code in (401, 403):
+            raise PermissionError("fund_adj 权限不足")
+        response.raise_for_status()
+        result = response.json()
+        if result["code"] != 0:
+            message = str(result.get("msg", ""))
+            if any(word in message.lower() for word in ("权限", "积分", "token")):
+                raise PermissionError("fund_adj 认证或权限错误")
+            raise requests.RequestException("fund_adj 限流或请求失败")
+        data = result["data"]
+        if not data["items"]:
+            return []
+        positions = [data["fields"].index(key) for key in ETF_ADJ_FIELDS]
+        return [tuple(row[i] for i in positions) for row in data["items"]]
+
     def fetch_data(self, config: Dict, start_date: str, end_date: str) -> pd.DataFrame:
         """
         根据配置获取Tushare数据
