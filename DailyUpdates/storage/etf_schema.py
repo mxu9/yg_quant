@@ -31,6 +31,8 @@ ETF_TUSHARE_BASIC_FIELDS: Tuple[str, ...] = (
     "delist_date",
 )
 
+ETF_ADJ_FIELDS = ("ts_code", "trade_date", "adj_factor")
+
 ETF_BAR_FIELDS: Tuple[str, ...] = (
     "open",
     "high",

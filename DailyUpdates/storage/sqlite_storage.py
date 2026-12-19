@@ -208,6 +208,7 @@ class SQLiteStorage:
             self._ensure_statement_tables(connection)
             self._ensure_event_tables(connection)
             self._ensure_stock_basic_columns(connection)
+            self._ensure_etf_adjustment(connection)
             self._migrate_stock_basic_symbols(connection)
             connection.execute(
                 """
@@ -2029,6 +2030,30 @@ class SQLiteStorage:
             field = self._validate_identifier(field)
             if field not in existing:
                 connection.execute(f'ALTER TABLE etf_data ADD COLUMN "{field}" REAL')
+
+    @staticmethod
+    def _ensure_etf_adjustment(connection):
+        if not any(row[1] == "adj_factor" for row in connection.execute(
+            "PRAGMA table_info(etf_data)"
+        )):
+            connection.execute("ALTER TABLE etf_data ADD COLUMN adj_factor REAL")
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_etf_missing_adj "
+            "ON etf_data(trade_date, symbol) WHERE adj_factor IS NULL OR adj_factor <= 0"
+        )
+
+    @staticmethod
+    def update_etf_adj_factors(connection, rows, refresh=False):
+        """仅更新已有行情。调用者负责控制事务边界。"""
+        sql = "UPDATE etf_data SET adj_factor=? WHERE symbol=? AND trade_date=?"
+        if not refresh:
+            sql += " AND (adj_factor IS NULL OR adj_factor <= 0)"
+        valid = (
+            (float(factor), symbol, day)
+            for factor, symbol, day in rows
+            if factor is not None and np.isfinite(factor) and factor > 0
+        )
+        return connection.executemany(sql, valid).rowcount
 
     def upsert_etf_data(self, data: pd.DataFrame) -> int:
         """写入场内基金日线。不碰 instruments / market_data。"""
