@@ -101,6 +101,34 @@ uv run --locked python -m DailyUpdates.storage.market_projection --rebuild
 
 库里是未复权价加一列 `adj_factor`。读的时候默认后复权：`原始价 × adj_factor`。对照原始价设 `YG_QUANT_PRICE_ADJUST=none`。
 
+### ETF 复权因子
+
+Tushare 行情调度成功后，`main_scheduler` 使用 `fund_adj` 补齐已有 ETF 行情的复权因子。
+每轮最多检查指定区间内最近 10 个有缺口的交易日。首次迁移或中断后需要补齐全部历史时，
+使用独立入口。建议先备份数据库。
+
+```powershell
+# 只读检查，支持尚未增加 adj_factor 的旧库
+uv run --locked python -m DailyUpdates.data_fetcher.etf_adj_updater --check
+# 全部历史，只补缺。按两年窗口分组，合并请求后对残留缺口逐只重试
+uv run --locked python -m DailyUpdates.data_fetcher.etf_adj_updater
+# 检查单只基金
+uv run --locked python -m DailyUpdates.data_fetcher.etf_adj_updater --symbol 159915.SZ --check
+# 重新获取指定范围的因子，允许覆盖有效值
+uv run --locked python -m DailyUpdates.data_fetcher.etf_adj_updater `
+    --symbol 159915.SZ --start 20240101 --end 20251231 --refresh
+```
+
+独立入口直接更新已有 `etf_data` 行的 `adj_factor`。未匹配记录保留缺失状态。
+每批事务独立提交。刷新需指定证券或同时指定起止日期。退出码 0 表示执行成功或检查已完成，
+1 表示失败，2 表示仍有缺口或刷新未完整返回。日常调度记录接口异常并继续股票流程，
+数据库异常会中止执行。独立入口不会下载日线、发布股票投影或重算股票因子。
+
+在安装了 ygquant-sdk 的项目中，可调用
+`client.get_price("159915.SZ", adjust="qfq")` 查询前复权，`hfq` 查询后复权。
+查询区间内缺少有效因子时，SDK 会报错。设置 `ETF_ADJ_LIVE=1` 后可单独运行
+`tests/test_etf_adj_live.py`，它使用临时数据库验证历史回填和每日补缺。
+
 ## 更新因子
 
 ```powershell
