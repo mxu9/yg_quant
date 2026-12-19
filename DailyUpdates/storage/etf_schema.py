@@ -32,6 +32,8 @@ ETF_TUSHARE_BASIC_FIELDS: Tuple[str, ...] = (
 )
 
 ETF_ADJ_FIELDS = ("ts_code", "trade_date", "adj_factor")
+# fund_adj 可能在 2600 条静默截断，显式使用实测可分页的大小。
+ETF_ADJ_PAGE_SIZE = 2000
 
 ETF_BAR_FIELDS: Tuple[str, ...] = (
     "open",

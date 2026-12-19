@@ -14,6 +14,7 @@ from tqdm import tqdm
 from DailyUpdates.data_fetcher.data_source_base import DataSourceBase, FetchSlice
 from DailyUpdates.storage.etf_schema import (
     ETF_ADJ_FIELDS,
+    ETF_ADJ_PAGE_SIZE,
     ETF_EXTRA_TS_CODES,
     ETF_TUSHARE_BASIC_FIELDS,
     ETF_TUSHARE_DAILY_FIELDS,
@@ -125,7 +126,7 @@ class TushareDataSource(DataSourceBase):
             "api_name": "fund_adj",
             "token": token,
             "fields": ",".join(ETF_ADJ_FIELDS),
-            "params": dict(params, offset=offset, limit=1000, ts_type_name=endpoint),
+            "params": dict(params, offset=offset, limit=ETF_ADJ_PAGE_SIZE, ts_type_name=endpoint),
         }
         response = session.post(
             endpoint + "/fund_adj", json=body, timeout=(8, 40), allow_redirects=False

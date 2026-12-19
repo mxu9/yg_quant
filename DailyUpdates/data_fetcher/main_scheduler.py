@@ -461,6 +461,14 @@ def main():
         logger.error("行情调度失败，跳过因子更新: %s", result.get("error_message"))
         sys.exit(1)
 
+    # ETF 复权仅修补已有行情，独立于会清理整表的日线配置生命周期。
+    from DailyUpdates.data_fetcher.etf_adj_updater import update
+
+    if dataset_config.get("etf_daily", {}).get("data_source") == "Tushare":
+        status = update(db_path, tushare_token, start=args.start, end=end_date, daily=True)
+        if status != "success":
+            logger.warning("ETF fund_adj 状态 %s，股票流程继续", status)
+
     # 因子读取的是投影。新交易日只在 SQLite 里时，strict 读取会直接拒绝。
     logger.info("行情已入库，发布股票行情投影")
     writer = MarketProjectionWriter(
