@@ -181,7 +181,7 @@ def run_jobs(db, jobs, fetcher, refresh):
                 rows = pending.popleft().result()
             except PermissionError:
                 print("fund_adj permission denied", flush=True)
-                return False
+                return False, written
             except RuntimeError:
                 failed += 1
             else:
